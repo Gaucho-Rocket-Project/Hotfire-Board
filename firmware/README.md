@@ -96,6 +96,65 @@ Each channel shows its board label (P0–P3), connector, MCU/ADC pin, CSV column
 
 These commands also work while logging is stopped. Each refresh performs an additional ADC scan; the ADC driver serializes it with logger reads. The display refresh rate does not change the 1 kHz pressure logging target. Check `daq log status` for missed periods while using diagnostics during a run.
 
+## Live data to a computer over USART3
+
+J4 exposes a separate 3.3 V TTL serial link for a computer or telemetry
+adapter. USART1 remains dedicated to the RTC protocol and heartbeat; this
+monitor uses USART3 at **115200 baud, 8 data bits, no parity, 1 stop bit, no
+flow control**.
+
+```text
+J4 pin 1 (GND)  -> USB-UART GND
+J4 pin 2 (RX3)  <- USB-UART TX
+J4 pin 3 (TX3)  -> USB-UART RX
+J4 pin 4 (3V3)  -> leave disconnected when the adapter is USB-powered
+```
+
+Use a 3.3 V TTL USB-UART adapter, not a true RS-232 interface or a 5 V UART.
+The monitor starts in the stopped state so an absent or slow computer cannot
+consume runtime unnecessarily. Commands are case-sensitive ASCII lines:
+
+```text
+START
+STOP
+STATUS
+PING
+```
+
+Sensor acquisition must also be running. It starts automatically when an SD
+card mounts successfully; without a mounted card, start it through the USB
+shell with `daq log start`. `START` controls only the computer stream. If
+acquisition is stopped, the link replies `#WARN,ACQUISITION_STOPPED`.
+
+After `START`, the link sends pressure frames at a **100 Hz target** by taking
+every tenth existing 1 kHz acquisition frame. It sends every existing 10 Hz
+temperature frame. The monitor never performs another sensor read, and a full
+monitor queue drops only the live copy; SD acquisition and storage continue.
+Lines beginning with `#` are control responses. Data lines use these version-1
+layouts:
+
+```text
+P,uptime_us,acquisition_us,valid_mask,raw1,raw2,raw3,raw4,ua1,ua2,ua3,ua4
+T,uptime_us,acquisition_us,cj_mask,tc_mask,fault_mask,cj1_mc,tc1_mc,fault1,...,cj4_mc,tc4_mc,fault4
+```
+
+Masks and fault bytes are two-digit hexadecimal without a `0x` prefix. Values
+for invalid channels are zero and must be ignored according to the masks. This
+first-stage text monitor is intended for bring-up and live viewing, not full
+1 kHz pressure transfer. The SD card remains the full-rate record.
+
+Install `pyserial` on the computer and run the included receiver:
+
+```text
+python -m pip install pyserial
+python tools/live_uart.py COM5
+python tools/live_uart.py COM5 --output live_capture.csv
+```
+
+Replace `COM5` with the adapter's port, such as `/dev/ttyUSB0` on Linux. The
+script sends `START`, prints received records, optionally appends them to a
+file, and attempts to send `STOP` when interrupted with Ctrl+C.
+
 ## RTC and SD logging
 
 Use a FAT-formatted SD card. At boot, the firmware initializes the sensors, mounts an inserted card, creates a fresh session directory, and starts independent temperature logging at a **10 Hz target** and pressure logging at a **1000 Hz target** after successful mounting. No shell command is required. Failed sensor channels produce blank fields while working channels continue logging. If the card is absent or mounting fails, automatic acquisition is skipped. Each successful eject/remount also starts a new directory, so changing cards cannot append to another session. Starting and stopping acquisition while the card stays mounted uses the same session.
@@ -137,7 +196,7 @@ Run `daq log status` while logging, or after `daq log stop`, to see independent 
 
 - **Target and measured frames/s:** the measured rate is `(frames - 1) / (last_start - first_start)` since the last start, not the configured timer frequency. It is zero until two frames exist and remains frozen after stopping. Failed frames still count as acquisition attempts; the separate all-channel-valid count shows how many had valid readings on all four channels.
 - **Acquisition µs (last / average / maximum):** measured using unsigned `k_cycle_get_32()` differences and `k_cyc_to_us_floor64()`, including the timestamp capture and sensor reads. Subtraction handles a single cycle-counter wrap.
-- **Capture + enqueue µs:** the same measurement through the nonblocking RAM enqueue. It excludes SD writes, statistics bookkeeping, and the wait for the next period.
+- **Capture + enqueue µs:** the same measurement through the nonblocking SD and optional live-monitor RAM enqueues. It excludes SD/UART writes, statistics bookkeeping, and the wait for the next period.
 - **Start interval µs:** the most recent and largest observed gap between frame starts. Nominal intervals are 100000 µs for temperature and 1000 µs for pressure.
 - **Missed periods:** timer expirations coalesced while a worker was busy or delayed. Old slots are skipped instead of generating invented catch-up readings. **Work overruns** count capture/enqueue calls taking at least the target period; **queue drops** count records that could not be buffered.
 - **SD diagnostics:** records successfully synced, pending records, cumulative drops/errors, and last/maximum batch formatting, writing, syncing, and closing duration. SD counters are cumulative since boot; per-stream statistics reset on `daq log start`.
@@ -221,6 +280,8 @@ c++ -std=c++17 -Wall -Wextra -Werror -Iinclude tests/log_session_test.cpp -o /tm
 /tmp/log_session_test
 c++ -std=c++17 -Wall -Wextra -Werror -Iinclude tests/rtc_protocol_test.cpp -o /tmp/rtc_protocol_test
 /tmp/rtc_protocol_test
+c++ -std=c++17 -Wall -Wextra -Werror -Iinclude tests/live_protocol_test.cpp -o /tmp/live_protocol_test
+/tmp/live_protocol_test
 c++ -std=c++17 -Wall -Wextra -Werror -Itests/pressure/fakes -Iinclude tests/pressure_test.cpp src/drivers/pressure.cpp -o /tmp/pressure_test
 /tmp/pressure_test
 c++ -std=c++17 -Wall -Wextra -Werror -Iinclude tests/sampling_test.cpp -o /tmp/sampling_test

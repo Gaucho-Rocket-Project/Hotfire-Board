@@ -5,6 +5,8 @@
 /firmware/.vscode/
 
 .cache/
+__pycache__/
+*.pyc
 
 *-backups/
 *.lck

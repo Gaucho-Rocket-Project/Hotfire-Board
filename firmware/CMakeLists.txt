@@ -13,7 +13,6 @@ target_sources(app PRIVATE
     src/drivers/rtc.cpp
     src/drivers/thermocouples.cpp
     src/drivers/pressure.cpp
-    src/app/fsm.cpp
     # States
     src/app/state/init_state.cpp
     src/app/state/led_on_state.cpp
@@ -23,6 +22,7 @@ target_sources(app PRIVATE
     src/app/telemetry.cpp
     src/app/rtc_uart.cpp
     src/app/sensor_logging.cpp
+    src/app/live_stream.cpp
     # Shell Commands
     src/shell/disk.cpp
     src/shell/daq.cpp

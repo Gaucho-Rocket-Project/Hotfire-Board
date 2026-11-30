@@ -29,6 +29,15 @@ Open the project in KiCad 10 or a compatible newer version. Keep the bundled lib
 
 ## Firmware
 
-The [firmware](firmware/) contains a Zephyr bring-up application for the STM32L496RE. It toggles **LED5 on PB1 every 500 ms** to check basic board operation. Temperature/pressure acquisition, microSD logging, and telemetry are not implemented yet.
+The [firmware](firmware/) is a Zephyr C++ application for the STM32L496RE. It
+acquires four pressure channels at a 1 kHz frame target and four MAX31856
+thermocouple channels at a 10 Hz frame target, buffers samples in RAM, and
+writes RTC-timestamped CSV sessions to microSD. A USB CDC shell provides sensor,
+storage, timing, and system diagnostics. USART1 carries RTC commands and a
+heartbeat; USART3/J4 provides an optional 115200-baud computer monitor at 100 Hz
+pressure and 10 Hz temperature after the computer sends `START`.
 
-The application uses the `nucleo_l496zg` build target with a custom board overlay. See the [firmware README](firmware/README.md) for environment setup, build commands, and flashing through an ST-LINK/SWD probe.
+The application uses the `nucleo_l496zg` build target with a custom board
+overlay. See the [firmware README](firmware/README.md) for environment setup,
+wiring, live-monitor format, build commands, and flashing through an ST-LINK/SWD
+probe.

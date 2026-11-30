@@ -15,6 +15,7 @@
 #include "app/telemetry.hpp"
 #include "app/rtc_uart.hpp"
 #include "app/sensor_logging.hpp"
+#include "app/live_stream.hpp"
 
 LOG_MODULE_REGISTER(daq, LOG_LEVEL_INF);
 
@@ -125,6 +126,21 @@ int main()
         LOG_ERR("Sensor logger initialization failed: %d", logger_ret);
     } else {
         LOG_INF("Sensor logging task initialized");
+    }
+
+    int live_ret = live_stream::initialize(bsp::live_uart);
+    if (live_ret < 0) {
+        LOG_ERR("USART3 live monitor initialization failed: %d", live_ret);
+        (void)storage::log_status(
+            storage::LogLevel::Error,
+            "USART3 live monitor initialization failed"
+        );
+    } else {
+        LOG_INF("USART3 live monitor initialized");
+        (void)storage::log_status(
+            storage::LogLevel::Info,
+            "USART3 live monitor initialized at 115200 baud"
+        );
     }
 
     fsm.start();

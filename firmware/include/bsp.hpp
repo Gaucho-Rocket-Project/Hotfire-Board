@@ -8,6 +8,7 @@ namespace bsp {
 
 extern const gpio_dt_spec user_led;
 extern const device* const uart1;
+extern const device* const live_uart;
 
 } // namespace bsp
 

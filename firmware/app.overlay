@@ -18,6 +18,7 @@
     aliases {
         led0 = &hotfire_led;
         telemetry-uart = &usart1;
+        live-data-uart = &usart3;
     };
 
     chosen {
@@ -58,7 +59,13 @@
 
 /* Disable Nucleo-only peripherals/pins for this initial bring-up. */
 &usart2 { status = "disabled"; };
-&usart3 { status = "disabled"; };
+/* J4: pin 2 is RX3/PB11, pin 3 is TX3/PB10. */
+&usart3 {
+    pinctrl-0 = <&usart3_tx_pb10 &usart3_rx_pb11>;
+    pinctrl-names = "default";
+    current-speed = <115200>;
+    status = "okay";
+};
 &lpuart1 { status = "disabled"; };
 &spi1 { status = "disabled"; };
 &i2c1 { status = "disabled"; };

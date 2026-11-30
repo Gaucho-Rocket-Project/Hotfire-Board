@@ -1,4 +1,5 @@
 #include "app/sensor_logging.hpp"
+#include "app/live_stream.hpp"
 #include "drivers/thermocouples.hpp"
 #include "drivers/pressure.hpp"
 #include "drivers/sd.hpp"
@@ -121,6 +122,7 @@ void sampling_thread(void* argument, void*, void*)
             const uint32_t acquisition_cycles = k_cycle_get_32() - start;
             sample.acquisition_us = static_cast<uint32_t>(k_cyc_to_us_floor64(acquisition_cycles));
             const int ret = storage::append_sensor_sample(sample);
+            live_stream::publish(sample);
             const uint32_t total_cycles = k_cycle_get_32() - start;
             const uint32_t total_us = static_cast<uint32_t>(k_cyc_to_us_floor64(total_cycles));
 
